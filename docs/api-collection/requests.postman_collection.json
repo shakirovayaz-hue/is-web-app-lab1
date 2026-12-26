@@ -1,0 +1,59 @@
+{
+	"info": {
+		"_postman_id": "lab-08-requests",
+		"name": "ЛР8: Заявки на авто",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "1. Создать заявку (Успех 201)",
+			"request": {
+				"method": "POST",
+				"header": [ { "key": "Content-Type", "value": "application/json" } ],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"title\": \"Поездка в аэропорт\",\n  \"carId\": 3,\n  \"description\": \"Забрать делегацию, 5 человек\"\n}"
+				},
+				"url": { "raw": "http://localhost:5000/api/requests", "host": ["localhost"], "port": "5000", "path": ["api", "requests"] }
+			}
+		},
+		{
+			"name": "2. Создать заявку (Ошибка 400 - короткая тема)",
+			"request": {
+				"method": "POST",
+				"header": [ { "key": "Content-Type", "value": "application/json" } ],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"title\": \"Тест\",\n  \"carId\": 1,\n  \"description\": \"Короткое описание\"\n}"
+				},
+				"url": { "raw": "http://localhost:5000/api/requests", "host": ["localhost"], "port": "5000", "path": ["api", "requests"] }
+			}
+		},
+		{
+			"name": "3. Получить список (200)",
+			"request": {
+				"method": "GET",
+				"url": { "raw": "http://localhost:5000/api/requests", "host": ["localhost"], "port": "5000", "path": ["api", "requests"] }
+			}
+		},
+		{
+			"name": "4. Получить несуществующую заявку (404)",
+			"request": {
+				"method": "GET",
+				"url": { "raw": "http://localhost:5000/api/requests/9999", "host": ["localhost"], "port": "5000", "path": ["api", "requests", "9999"] }
+			}
+		},
+		{
+			"name": "5. Сменить статус без исполнителя (409 Conflict)",
+			"request": {
+				"method": "PATCH",
+				"header": [ { "key": "Content-Type", "value": "application/json" } ],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"status\": \"InProgress\"\n}"
+				},
+				"url": { "raw": "http://localhost:5000/api/requests/1/status", "host": ["localhost"], "port": "5000", "path": ["api", "requests", "1", "status"] }
+			}
+		}
+	]
+}

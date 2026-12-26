@@ -27,3 +27,17 @@
 cd backend
 dotnet restore
 dotnet run
+
+## База данных (ЛР 9)
+Проект использует PostgreSQL для постоянного хранения данных.
+
+**Структура папки `/db`:**
+- `schema.sql` — создание таблиц, связей, ограничений и индексов
+- `seed.sql` — тестовые данные (пользователи, автомобили, заявки во всех статусах)
+- `queries.sql` — обязательные запросы (фильтр, JOIN, GROUP BY, проверка CHECK)
+
+**Запуск:**
+```cmd
+createdb -U postgres garage_requests
+psql -U postgres -d garage_requests -f db/schema.sql
+psql -U postgres -d garage_requests -f db/seed.sql
