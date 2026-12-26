@@ -1,64 +1,78 @@
+using backend.Data;
 using backend.Dtos;
 using backend.Models;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace backend.Services;
 
 public class RequestService : IRequestService
 {
-    private readonly List<Request> _requests = new();
-    private int _nextId = 1;
+    private readonly AppDbContext _context;
     private readonly ILogger<RequestService> _logger;
 
-    public RequestService(ILogger<RequestService> logger)
+    public RequestService(AppDbContext context, ILogger<RequestService> logger)
     {
+        _context = context;
         _logger = logger;
     }
 
-    public Task<List<RequestResponseDto>> GetAllAsync()
+    public async Task<List<RequestResponseDto>> GetAllAsync()
     {
-        var result = _requests.Select(MapToDto).ToList();
-        return Task.FromResult(result);
+        var requests = await _context.Requests.ToListAsync();
+        return requests.Select(MapToDto).ToList();
     }
 
-    public Task<RequestResponseDto?> GetByIdAsync(int id)
+    public async Task<RequestResponseDto?> GetByIdAsync(int id)
     {
-        var request = _requests.FirstOrDefault(r => r.Id == id);
-        return Task.FromResult(request != null ? MapToDto(request) : null);
+        var request = await _context.Requests.FindAsync(id);
+        return request != null ? MapToDto(request) : null;
     }
 
-    public Task<RequestResponseDto> CreateAsync(CreateRequestDto dto)
+    public async Task<RequestResponseDto> CreateAsync(CreateRequestDto dto)
     {
+        // Генерируем номер и id
+        var maxId = await _context.Requests.MaxAsync(r => (int?)r.Id) ?? 0;
+        var newId = maxId + 1;
+
         var newRequest = new Request
         {
-            Id = _nextId++,
-            Number = $"REQ-2026-{_nextId:D3}", 
+            Id = newId,
+            Number = $"REQ-2026-{newId:D3}",
             Title = dto.Title,
             CarId = dto.CarId,
             Description = dto.Description,
-            Status = "New", 
-            AssigneeUserId = null
+            Status = "New",
+            CreatedByUserId = 1, // Временно хардкод, в ЛР11 будет из токена
+            AssigneeUserId = null,
+            CreatedAt = DateTime.UtcNow
         };
 
-        _requests.Add(newRequest);
+        _context.Requests.Add(newRequest);
+        await _context.SaveChangesAsync();
+
         _logger.LogInformation("Request created: Id={Id}, CarId={CarId}", newRequest.Id, newRequest.CarId);
-        return Task.FromResult(MapToDto(newRequest));
+        return MapToDto(newRequest);
     }
 
-    public Task<bool> AssignAsync(int id, AssigneeRequestDto dto)
+    public async Task<bool> AssignAsync(int id, AssigneeRequestDto dto)
     {
-        var request = _requests.FirstOrDefault(r => r.Id == id);
-        if (request == null) return Task.FromResult(false);
+        var request = await _context.Requests.FindAsync(id);
+        if (request == null) return false;
 
         request.AssigneeUserId = dto.AssigneeUserId;
+        await _context.SaveChangesAsync();
+
         _logger.LogInformation("Request {Id} assigned to user {UserId}", id, dto.AssigneeUserId);
-        return Task.FromResult(true);
+        return true;
     }
 
-    public Task<bool> ChangeStatusAsync(int id, StatusRequestDto dto)
+    public async Task<bool> ChangeStatusAsync(int id, StatusRequestDto dto)
     {
-        var request = _requests.FirstOrDefault(r => r.Id == id);
-        if (request == null) return Task.FromResult(false);
+        var request = await _context.Requests.FindAsync(id);
+        if (request == null) return false;
 
+        // Правило: нельзя перевести в InProgress без исполнителя
         if (dto.Status == "InProgress" && request.AssigneeUserId == null)
         {
             _logger.LogWarning("Conflict: Attempt to set InProgress without assignee for Request {Id}", id);
@@ -66,8 +80,10 @@ public class RequestService : IRequestService
         }
 
         request.Status = dto.Status;
+        await _context.SaveChangesAsync();
+
         _logger.LogInformation("Request {Id} status changed to {Status}", id, dto.Status);
-        return Task.FromResult(true);
+        return true;
     }
 
     private static RequestResponseDto MapToDto(Request request) => new()
@@ -75,7 +91,7 @@ public class RequestService : IRequestService
         Id = request.Id,
         Number = request.Number,
         Title = request.Title,
-        Description = request.Description,
+        Description = request.Description ?? "",
         CarId = request.CarId,
         Status = request.Status,
         AssigneeUserId = request.AssigneeUserId
